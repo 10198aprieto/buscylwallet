@@ -190,6 +190,35 @@ function Index() {
     }
   }
 
+  async function onAppleClick() {
+    setAppleError("");
+    if (applePass) {
+      descargarApplePass(applePass);
+      return;
+    }
+    // Si el pase de Apple no llegó al generar, lo volvemos a pedir al pulsar.
+    setAppleCargando(true);
+    try {
+      const idToken = await getIdToken(true);
+      const res = await regenerarEnlaceWallet({
+        data: { idToken, numeroTarjeta: numero.trim() },
+      });
+      if (res.applePassBase64) {
+        setApplePass(res.applePassBase64);
+        descargarApplePass(res.applePassBase64);
+      } else {
+        setAppleError(
+          "Ahora mismo no se puede crear el pase de Apple Wallet. Inténtalo de nuevo en unos minutos.",
+        );
+      }
+    } catch (e) {
+      console.error(e);
+      setAppleError("No se ha podido crear el pase de Apple Wallet. Inténtalo de nuevo.");
+    } finally {
+      setAppleCargando(false);
+    }
+  }
+
   function reiniciar() {
     setEstado("inicio");
     setPreview(null);
