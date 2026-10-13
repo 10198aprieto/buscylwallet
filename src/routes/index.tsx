@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { createWalletPass } from "@/lib/wallet.functions";
+import { regenerarEnlaceWallet } from "@/lib/cards.functions";
 import saveToGooglePay from "@/assets/save-to-google-pay-es.svg";
 import { SiteFooter } from "@/components/site-footer";
 import { AuthPanel } from "@/components/auth-panel";
@@ -87,6 +88,8 @@ function Index() {
   const [valorQR, setValorQR] = useState("");
   const [saveUrl, setSaveUrl] = useState("");
   const [applePass, setApplePass] = useState<string | null>(null);
+  const [appleCargando, setAppleCargando] = useState(false);
+  const [appleError, setAppleError] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const { user, emailVerificado } = useAuth();
