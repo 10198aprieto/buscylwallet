@@ -91,6 +91,7 @@ function MisTarjetas() {
       setEnlaces((prev) => ({ ...prev, [numeroTarjeta]: res.saveUrl }));
       if (res.applePassBase64) {
         setApplePases((prev) => ({ ...prev, [numeroTarjeta]: res.applePassBase64! }));
+        descargarApplePass(res.applePassBase64);
       }
     } catch (e) {
       console.error(e);
