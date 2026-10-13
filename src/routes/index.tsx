@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { createWalletPass } from "@/lib/wallet.functions";
+import { regenerarEnlaceWallet } from "@/lib/cards.functions";
 import saveToGooglePay from "@/assets/save-to-google-pay-es.svg";
 import { SiteFooter } from "@/components/site-footer";
 import { AuthPanel } from "@/components/auth-panel";
@@ -87,6 +88,8 @@ function Index() {
   const [valorQR, setValorQR] = useState("");
   const [saveUrl, setSaveUrl] = useState("");
   const [applePass, setApplePass] = useState<string | null>(null);
+  const [appleCargando, setAppleCargando] = useState(false);
+  const [appleError, setAppleError] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const { user, emailVerificado } = useAuth();
@@ -187,6 +190,35 @@ function Index() {
     }
   }
 
+  async function onAppleClick() {
+    setAppleError("");
+    if (applePass) {
+      descargarApplePass(applePass);
+      return;
+    }
+    // Si el pase de Apple no llegó al generar, lo volvemos a pedir al pulsar.
+    setAppleCargando(true);
+    try {
+      const idToken = await getIdToken(true);
+      const res = await regenerarEnlaceWallet({
+        data: { idToken, numeroTarjeta: numero.trim() },
+      });
+      if (res.applePassBase64) {
+        setApplePass(res.applePassBase64);
+        descargarApplePass(res.applePassBase64);
+      } else {
+        setAppleError(
+          "Ahora mismo no se puede crear el pase de Apple Wallet. Inténtalo de nuevo en unos minutos.",
+        );
+      }
+    } catch (e) {
+      console.error(e);
+      setAppleError("No se ha podido crear el pase de Apple Wallet. Inténtalo de nuevo.");
+    } finally {
+      setAppleCargando(false);
+    }
+  }
+
   function reiniciar() {
     setEstado("inicio");
     setPreview(null);
@@ -195,6 +227,8 @@ function Index() {
     setValorQR("");
     setSaveUrl("");
     setApplePass(null);
+    setAppleCargando(false);
+    setAppleError("");
     setError("");
   }
 
@@ -392,14 +426,23 @@ function Index() {
               <div className="flex flex-col items-center gap-1">
                 <button
                   type="button"
-                  disabled={!applePass}
-                  onClick={() => applePass && descargarApplePass(applePass)}
-                  className="inline-block transition-transform hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-40"
+                  disabled={appleCargando}
+                  onClick={() => void onAppleClick()}
+                  className="inline-block transition-transform hover:scale-[1.02] disabled:cursor-wait"
                   aria-label="Agregar a Apple Wallet"
                 >
-                  <img src="/add-to-apple-wallet-es.png" alt="Agregar a Apple Wallet" className="h-14 w-auto" />
+                  {appleCargando ? (
+                    <span className="flex h-14 w-56 items-center justify-center gap-2 rounded-lg bg-black text-sm font-medium text-white">
+                      <Loader2 className="size-4 animate-spin" /> Preparando…
+                    </span>
+                  ) : (
+                    <img src="/add-to-apple-wallet-es.png" alt="Agregar a Apple Wallet" className="h-14 w-auto" />
+                  )}
                 </button>
                 <p className="text-xs text-muted-foreground">Disponible solo en iPhone</p>
+                {appleError ? (
+                  <p className="max-w-xs text-xs text-destructive">{appleError}</p>
+                ) : null}
               </div>
               <Button variant="ghost" onClick={reiniciar}>
                 Añadir otra tarjeta
