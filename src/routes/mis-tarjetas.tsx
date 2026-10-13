@@ -222,23 +222,29 @@ function MisTarjetas() {
                   </a>
                 ) : null}
 
-                {applePases[t.numeroTarjeta] ? (
-                  <div className="mt-3 flex flex-col items-start gap-1">
-                    <button
-                      type="button"
-                      onClick={() => descargarApplePass(applePases[t.numeroTarjeta]!)}
-                      className="inline-block transition-transform hover:scale-[1.02]"
-                      aria-label="Agregar a Apple Wallet"
-                    >
-                      <img
-                        src="/add-to-apple-wallet-es.png"
-                        alt="Agregar a Apple Wallet"
-                        className="h-12 w-auto"
-                      />
-                    </button>
-                    <p className="text-xs text-muted-foreground">Disponible solo en iPhone</p>
-                  </div>
-                ) : null}
+                <div className="mt-3 flex flex-col items-start gap-1">
+                  <button
+                    type="button"
+                    disabled={regenerando === t.numeroTarjeta}
+                    onClick={() => {
+                      const pase = applePases[t.numeroTarjeta];
+                      if (pase) {
+                        descargarApplePass(pase);
+                      } else {
+                        void regenerar(t.numeroTarjeta);
+                      }
+                    }}
+                    className="inline-block transition-transform hover:scale-[1.02] disabled:cursor-wait"
+                    aria-label="Agregar a Apple Wallet"
+                  >
+                    <img
+                      src="/add-to-apple-wallet-es.png"
+                      alt="Agregar a Apple Wallet"
+                      className="h-12 w-auto"
+                    />
+                  </button>
+                  <p className="text-xs text-muted-foreground">Disponible solo en iPhone</p>
+                </div>
               </article>
             ))}
           </section>

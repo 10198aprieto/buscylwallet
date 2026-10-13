@@ -227,6 +227,8 @@ function Index() {
     setValorQR("");
     setSaveUrl("");
     setApplePass(null);
+    setAppleCargando(false);
+    setAppleError("");
     setError("");
   }
 
