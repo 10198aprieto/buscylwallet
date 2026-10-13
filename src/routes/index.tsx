@@ -424,14 +424,23 @@ function Index() {
               <div className="flex flex-col items-center gap-1">
                 <button
                   type="button"
-                  disabled={!applePass}
-                  onClick={() => applePass && descargarApplePass(applePass)}
-                  className="inline-block transition-transform hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-40"
+                  disabled={appleCargando}
+                  onClick={() => void onAppleClick()}
+                  className="inline-block transition-transform hover:scale-[1.02] disabled:cursor-wait"
                   aria-label="Agregar a Apple Wallet"
                 >
-                  <img src="/add-to-apple-wallet-es.png" alt="Agregar a Apple Wallet" className="h-14 w-auto" />
+                  {appleCargando ? (
+                    <span className="flex h-14 w-56 items-center justify-center gap-2 rounded-lg bg-black text-sm font-medium text-white">
+                      <Loader2 className="size-4 animate-spin" /> Preparando…
+                    </span>
+                  ) : (
+                    <img src="/add-to-apple-wallet-es.png" alt="Agregar a Apple Wallet" className="h-14 w-auto" />
+                  )}
                 </button>
                 <p className="text-xs text-muted-foreground">Disponible solo en iPhone</p>
+                {appleError ? (
+                  <p className="max-w-xs text-xs text-destructive">{appleError}</p>
+                ) : null}
               </div>
               <Button variant="ghost" onClick={reiniciar}>
                 Añadir otra tarjeta
