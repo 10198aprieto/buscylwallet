@@ -24,6 +24,7 @@ export type Database = {
           nombre_completo: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           card_number: string
           created_at?: string
@@ -50,6 +51,7 @@ export type Database = {
           created_at: string | null
           numero_tarjeta: string
         }
+        ComputedFields: never
         Insert: {
           apple_serial_number: string
           created_at?: string | null
