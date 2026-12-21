@@ -1,16 +1,12 @@
-const API_BASE = "https://api.walletwallet.dev/api/passes";
+import type { DatosApplePass } from "./apple-pass-signer.server";
 
+const API_BASE = "https://api.walletwallet.dev/api/passes";
 const BRAND_COLOR = "#ba0c2f";
-const LOGO_URL =
-  "https://buscylwallet.es/buscyl-logo.png";
+const LOGO_URL = "https://buscylwallet.es/buscyl-logo.png";
 const HERO_URL =
   "https://ia903205.us.archive.org/32/items/hero-image-buscyl-2/HERO%20IMAGE%20BUSCYL%20%282%29.png";
 
-type Datos = {
-  numeroTarjeta: string;
-  nombreCompleto?: string | null;
-  valorQR?: string | null;
-};
+type Datos = DatosApplePass;
 
 function buildBody({ numeroTarjeta, nombreCompleto, valorQR }: Datos, conImagenes: boolean) {
   const body: Record<string, unknown> = {
@@ -22,12 +18,8 @@ function buildBody({ numeroTarjeta, nombreCompleto, valorQR }: Datos, conImagene
     foregroundColor: "#ffffff",
     labelColor: "#ffffff",
     primaryFields: [{ label: "Nº de tarjeta", value: numeroTarjeta }],
-    secondaryFields: nombreCompleto
-      ? [{ label: "Titular", value: nombreCompleto }]
-      : [],
-    auxiliaryFields: [
-      { label: "Tarjeta de Transporte", value: "Junta de Castilla y León" },
-    ],
+    secondaryFields: nombreCompleto ? [{ label: "Titular", value: nombreCompleto }] : [],
+    auxiliaryFields: [{ label: "Tarjeta de Transporte", value: "Junta de Castilla y León" }],
     backFields: [
       { label: "Titular", value: nombreCompleto ?? "—" },
       { label: "Número de tarjeta BusCyL", value: numeroTarjeta },
@@ -51,38 +43,74 @@ function buildBody({ numeroTarjeta, nombreCompleto, valorQR }: Datos, conImagene
     body["thumbnailURL"] = LOGO_URL;
     body["stripURL"] = HERO_URL;
   }
-
   return body;
 }
 
-/**
- * Crea o actualiza el pase de Apple Wallet en WalletWallet y devuelve el .pkpass en base64.
- * Nunca lanza: si algo falla devuelve null para no romper el flujo de Google Wallet.
- */
-export async function upsertApplePass(datos: Datos): Promise<string | null> {
+async function guardarSerial(numeroTarjeta: string, appleSerialNumber: string) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { error } = await supabaseAdmin
+    .from("wallet_passes")
+    .upsert(
+      { numero_tarjeta: numeroTarjeta, apple_serial_number: appleSerialNumber },
+      { onConflict: "numero_tarjeta" },
+    );
+  if (error) console.error("Error guardando wallet_passes:", error);
+}
+
+async function crearPasePropio(datos: Datos): Promise<string | null> {
+  const p12Base64 = process.env["APPLE_PASS_P12_BASE64"];
+  const password = process.env["APPLE_PASS_P12_PASSWORD"];
+  const certificatePem = process.env["APPLE_PASS_CERTIFICATE"]?.replace(/\\n/g, "\n").trim();
+  const privateKeyPem = process.env["APPLE_PASS_PRIVATE_KEY"]?.replace(/\\n/g, "\n").trim();
+  const hayP12 = Boolean(p12Base64 || password);
+  const hayPem = Boolean(certificatePem || privateKeyPem);
+  if (!hayP12 && !hayPem) return null;
+
+  try {
+    let credenciales;
+    if (hayPem) {
+      if (!certificatePem || !privateKeyPem) {
+        throw new Error("Faltan APPLE_PASS_CERTIFICATE o APPLE_PASS_PRIVATE_KEY");
+      }
+      credenciales = { certificatePem, privateKeyPem };
+    } else {
+      if (!p12Base64 || !password) {
+        throw new Error("Faltan APPLE_PASS_P12_BASE64 o APPLE_PASS_P12_PASSWORD");
+      }
+      credenciales = { p12Base64, password };
+    }
+
+    const { crearPaseAppleFirmado } = await import("./apple-pass-signer.server");
+    const applePass = await crearPaseAppleFirmado(datos, credenciales);
+    await guardarSerial(datos.numeroTarjeta, `buscyl-${datos.numeroTarjeta}`);
+    return applePass;
+  } catch (e) {
+    console.error("Error firmando el pase propio de Apple Wallet:", e);
+    return null;
+  }
+}
+
+/** Respaldo para instalaciones que todavía no han configurado su certificado propio. */
+async function crearPaseConWalletWallet(datos: Datos): Promise<string | null> {
   const apiKey = process.env["WALLETWALLET_API_KEY"];
   if (!apiKey) {
-    console.error("Falta WALLETWALLET_API_KEY");
+    console.error("Falta WALLETWALLET_API_KEY y no hay certificado propio configurado");
     return null;
   }
 
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-
     const { data: fila } = await supabaseAdmin
       .from("wallet_passes")
       .select("apple_serial_number")
       .eq("numero_tarjeta", datos.numeroTarjeta)
       .maybeSingle();
-
     const headers = {
       authorization: `Bearer ${apiKey}`,
       "content-type": "application/json",
     };
-
     let serial = fila?.apple_serial_number ?? null;
 
-    // Intenta primero con imágenes (plan Pro). Si la API las rechaza, reintenta sin ellas.
     const enviar = async (conImagenes: boolean): Promise<Response> => {
       const body = JSON.stringify(buildBody(datos, conImagenes));
       if (serial) {
@@ -99,11 +127,9 @@ export async function upsertApplePass(datos: Datos): Promise<string | null> {
 
     let res = await enviar(true);
     if (!res.ok) {
-      const detalle = await res.text();
-      console.error("WalletWallet (con imágenes) error:", res.status, detalle);
+      console.error("WalletWallet (con imágenes) error:", res.status, await res.text());
       res = await enviar(false);
     }
-
     if (!res.ok) {
       console.error("WalletWallet error:", res.status, await res.text());
       return null;
@@ -116,20 +142,27 @@ export async function upsertApplePass(datos: Datos): Promise<string | null> {
     };
     const nuevoSerial = json.serialNumber ?? json.pass?.serialNumber ?? serial;
     const applePass = json.applePass ?? json.pass?.applePass ?? null;
-
     if (nuevoSerial && nuevoSerial !== fila?.apple_serial_number) {
-      const { error } = await supabaseAdmin
-        .from("wallet_passes")
-        .upsert(
-          { numero_tarjeta: datos.numeroTarjeta, apple_serial_number: nuevoSerial },
-          { onConflict: "numero_tarjeta" },
-        );
-      if (error) console.error("Error guardando wallet_passes:", error);
+      await guardarSerial(datos.numeroTarjeta, nuevoSerial);
     }
-
     return applePass;
   } catch (e) {
-    console.error("Error creando el pase de Apple Wallet:", e);
+    console.error("Error creando el pase de Apple Wallet con WalletWallet:", e);
     return null;
   }
+}
+
+/** Usa el certificado propio si está configurado y mantiene WalletWallet como respaldo. */
+export async function upsertApplePass(datos: Datos): Promise<string | null> {
+  const pasePropio = await crearPasePropio(datos);
+  if (pasePropio) return pasePropio;
+  if (
+    process.env["APPLE_PASS_P12_BASE64"] ||
+    process.env["APPLE_PASS_P12_PASSWORD"] ||
+    process.env["APPLE_PASS_CERTIFICATE"] ||
+    process.env["APPLE_PASS_PRIVATE_KEY"]
+  ) {
+    return null;
+  }
+  return crearPaseConWalletWallet(datos);
 }
