@@ -1,10 +1,7 @@
 import { zipSync } from "fflate";
 import forge from "node-forge";
+import { IMAGENES_PASE_BASE64 } from "./apple-pass-images.server";
 import { APPLE_WWDR_G3_PEM, APPLE_WWDR_G4_PEM } from "./apple-wwdr.server";
-
-const LOGO_URL = "https://buscylwallet.es/buscyl-logo.png";
-const HERO_URL =
-  "https://ia903205.us.archive.org/32/items/hero-image-buscyl-2/HERO%20IMAGE%20BUSCYL%20%282%29.png";
 
 export type DatosApplePass = {
   numeroTarjeta: string;
@@ -39,6 +36,33 @@ function sha1Hex(bytes: Uint8Array): string {
   return md.digest().toHex();
 }
 
+/**
+ * Recompone un PEM que se ha guardado sin saltos de línea, con espacios,
+ * entre comillas o sin las líneas BEGIN/END (ocurre al pegarlo en un formulario).
+ */
+export function normalizarPem(valor: string, etiqueta: "CERTIFICATE" | "PRIVATE KEY"): string {
+  const limpio = valor
+    .trim()
+    .replace(/^["']|["']$/g, "")
+    .replace(/\\n/g, "\n");
+  const conCabecera = /-----BEGIN ([A-Z0-9 ]+)-----([\s\S]*?)-----END \1-----/.exec(limpio);
+  const tipo = conCabecera?.[1] ?? etiqueta;
+  const cuerpo = (conCabecera?.[2] ?? limpio).replace(/\s+/g, "");
+  const lineas = cuerpo.match(/.{1,64}/g) ?? [];
+  return `-----BEGIN ${tipo}-----\n${lineas.join("\n")}\n-----END ${tipo}-----\n`;
+}
+
+function leerClavePrivada(pem: string): forge.pki.rsa.PrivateKey {
+  const normal = normalizarPem(pem, "PRIVATE KEY");
+  try {
+    return forge.pki.privateKeyFromPem(normal);
+  } catch (e) {
+    // Sin cabecera no se sabe si es PKCS#8 o PKCS#1: se prueba también el segundo.
+    if (pem.includes("-----BEGIN")) throw e;
+    return forge.pki.privateKeyFromPem(normal.replace(/PRIVATE KEY-----/g, "RSA PRIVATE KEY-----"));
+  }
+}
+
 function leerIdentidad(credenciales: CredencialesApplePass) {
   let signerCert: forge.pki.Certificate | undefined;
   let signerKey: forge.pki.rsa.PrivateKey | undefined;
@@ -60,8 +84,10 @@ function leerIdentidad(credenciales: CredencialesApplePass) {
       .find((cert) => cert?.subject.getField("CN")?.value.startsWith("Pass Type ID:"));
     signerKey = keyBags.find((bag) => bag.key)?.key;
   } else {
-    signerCert = forge.pki.certificateFromPem(credenciales.certificatePem);
-    signerKey = forge.pki.privateKeyFromPem(credenciales.privateKeyPem);
+    signerCert = forge.pki.certificateFromPem(
+      normalizarPem(credenciales.certificatePem, "CERTIFICATE"),
+    );
+    signerKey = leerClavePrivada(credenciales.privateKeyPem);
   }
 
   if (!signerCert || !signerKey) {
@@ -92,22 +118,12 @@ function leerIdentidad(credenciales: CredencialesApplePass) {
   return { signerCert, signerKey, passTypeIdentifier, teamIdentifier };
 }
 
-async function descargarImagen(url: string): Promise<Uint8Array | null> {
-  try {
-    const res = await fetch(url);
-    if (!res.ok) return null;
-    const tipo = res.headers.get("content-type") ?? "";
-    if (!tipo.startsWith("image/")) return null;
-    return new Uint8Array(await res.arrayBuffer());
-  } catch {
-    return null;
+function imagenesIncrustadas(): Record<string, Uint8Array> {
+  const archivos: Record<string, Uint8Array> = {};
+  for (const [nombre, base64] of Object.entries(IMAGENES_PASE_BASE64)) {
+    archivos[nombre] = new Uint8Array(Buffer.from(base64, "base64"));
   }
-}
-
-async function obtenerImagenes(): Promise<ImagenesPase> {
-  const [icono, franja] = await Promise.all([descargarImagen(LOGO_URL), descargarImagen(HERO_URL)]);
-  if (!icono) throw new Error("No se ha podido descargar el logo obligatorio del pase.");
-  return franja ? { icono, franja } : { icono };
+  return archivos;
 }
 
 function construirPassJson(
@@ -202,22 +218,23 @@ export async function crearPaseAppleFirmado(
   imagenes?: ImagenesPase,
 ): Promise<string> {
   const identidad = leerIdentidad(credenciales);
-  const imagenesFinales = imagenes ?? (await obtenerImagenes());
   const passJson = construirPassJson(datos, identidad);
   const archivos: Record<string, Uint8Array> = {
     "pass.json": textoABytes(passJson),
-    "icon.png": imagenesFinales.icono,
-    "icon@2x.png": imagenesFinales.icono,
-    "logo.png": imagenesFinales.icono,
-    "logo@2x.png": imagenesFinales.icono,
-    "thumbnail.png": imagenesFinales.icono,
-    "thumbnail@2x.png": imagenesFinales.icono,
+    ...(imagenes
+      ? {
+          "icon.png": imagenes.icono,
+          "icon@2x.png": imagenes.icono,
+          "logo.png": imagenes.icono,
+          "logo@2x.png": imagenes.icono,
+          "thumbnail.png": imagenes.icono,
+          "thumbnail@2x.png": imagenes.icono,
+          ...(imagenes.franja
+            ? { "strip.png": imagenes.franja, "strip@2x.png": imagenes.franja }
+            : {}),
+        }
+      : imagenesIncrustadas()),
   };
-
-  if (imagenesFinales.franja) {
-    archivos["strip.png"] = imagenesFinales.franja;
-    archivos["strip@2x.png"] = imagenesFinales.franja;
-  }
 
   const manifiesto: Record<string, string> = {};
   for (const [nombre, contenido] of Object.entries(archivos)) {

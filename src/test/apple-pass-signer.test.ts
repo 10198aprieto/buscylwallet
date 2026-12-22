@@ -33,6 +33,20 @@ function crearIdentidadDePrueba(nombre = "Pass Type ID: pass.es.buscylwallet.pru
 }
 
 describe("pase propio de Apple Wallet", () => {
+  it("firma aunque la clave se haya guardado sin cabeceras y con espacios en vez de saltos de línea", async () => {
+    const { certificatePem, privateKeyPem } = crearIdentidadDePrueba();
+    const soloCuerpo = privateKeyPem
+      .replace(/-----(BEGIN|END) [A-Z ]+-----/g, "")
+      .trim()
+      .replace(/\r?\n/g, " ");
+    expect(soloCuerpo).not.toContain("BEGIN");
+    const resultado = await crearPaseAppleFirmado(
+      { numeroTarjeta: "123456" },
+      { certificatePem: certificatePem.replace(/\r?\n/g, " "), privateKeyPem: soloCuerpo },
+      { icono: new Uint8Array([137, 80, 78, 71]) },
+    );
+    expect(unzipSync(Buffer.from(resultado, "base64"))["signature"]).toBeDefined();
+  });
   it("incluye el intermedio G4 cuando Apple emite el certificado con esa cadena", async () => {
     const { certificatePem, privateKeyPem } = crearIdentidadDePrueba(undefined, "G4");
     const resultado = await crearPaseAppleFirmado(
