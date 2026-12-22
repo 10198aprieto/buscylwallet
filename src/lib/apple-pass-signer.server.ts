@@ -1,6 +1,6 @@
 import { zipSync } from "fflate";
 import forge from "node-forge";
-import { APPLE_WWDR_G3_PEM } from "./apple-wwdr.server";
+import { APPLE_WWDR_G3_PEM, APPLE_WWDR_G4_PEM } from "./apple-wwdr.server";
 
 const LOGO_URL = "https://buscylwallet.es/buscyl-logo.png";
 const HERO_URL =
@@ -177,7 +177,9 @@ function firmarManifiesto(
 ): Uint8Array {
   const p7 = forge.pkcs7.createSignedData();
   p7.content = forge.util.createBuffer(aBinario(manifiesto));
-  p7.addCertificate(APPLE_WWDR_G3_PEM);
+  p7.addCertificate(
+    signerCert.issuer.getField("OU")?.value === "G4" ? APPLE_WWDR_G4_PEM : APPLE_WWDR_G3_PEM,
+  );
   p7.addCertificate(signerCert);
   p7.addSigner({
     key: signerKey,

@@ -3,7 +3,7 @@ import { unzipSync } from "fflate";
 import forge from "node-forge";
 import { crearPaseAppleFirmado } from "@/lib/apple-pass-signer.server";
 
-function crearIdentidadDePrueba(nombre = "Pass Type ID: pass.es.buscylwallet.prueba") {
+function crearIdentidadDePrueba(nombre = "Pass Type ID: pass.es.buscylwallet.prueba", generacion?: string) {
   const keys = forge.pki.rsa.generateKeyPair(1024);
   const cert = forge.pki.createCertificate();
   cert.publicKey = keys.publicKey;
@@ -15,6 +15,12 @@ function crearIdentidadDePrueba(nombre = "Pass Type ID: pass.es.buscylwallet.pru
     { name: "organizationalUnitName", value: "5W9N4Z6CW8" },
   ]);
   cert.setIssuer(cert.subject.attributes);
+  if (generacion) {
+    cert.setIssuer([
+      { name: "commonName", value: "Apple Worldwide Developer Relations Certification Authority" },
+      { name: "organizationalUnitName", value: generacion },
+    ]);
+  }
   cert.sign(keys.privateKey, forge.md.sha256.create());
   const p12 = forge.pkcs12.toPkcs12Asn1(keys.privateKey, cert, "prueba", {
     generateLocalKeyId: true,
@@ -27,6 +33,22 @@ function crearIdentidadDePrueba(nombre = "Pass Type ID: pass.es.buscylwallet.pru
 }
 
 describe("pase propio de Apple Wallet", () => {
+  it("incluye el intermedio G4 cuando Apple emite el certificado con esa cadena", async () => {
+    const { certificatePem, privateKeyPem } = crearIdentidadDePrueba(undefined, "G4");
+    const resultado = await crearPaseAppleFirmado(
+      { numeroTarjeta: "123456" },
+      { certificatePem, privateKeyPem },
+      { icono: new Uint8Array([137, 80, 78, 71]) },
+    );
+    const archivos = unzipSync(Buffer.from(resultado, "base64"));
+    const signature = archivos["signature"];
+    if (!signature) throw new Error("Falta la firma del pase");
+    const signed = forge.pkcs7.messageFromAsn1(
+      forge.asn1.fromDer(Buffer.from(signature).toString("binary")),
+    ) as forge.pkcs7.PkcsSignedData;
+    expect(signed.certificates.some((cert) => cert.subject.getField("OU")?.value === "G4")).toBe(true);
+    expect(signed.certificates.some((cert) => cert.subject.getField("OU")?.value === "G3")).toBe(false);
+  });
   it("incluye los datos, el QR, el color BusCyL y una firma digital", async () => {
     const { p12Base64 } = crearIdentidadDePrueba();
     const resultado = await crearPaseAppleFirmado(
