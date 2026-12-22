@@ -70,6 +70,11 @@ function leerIdentidad(credenciales: CredencialesApplePass) {
     );
   }
 
+  const publicKey = signerCert.publicKey as forge.pki.rsa.PublicKey;
+  if (!publicKey.n.equals(signerKey.n) || !publicKey.e.equals(signerKey.e)) {
+    throw new Error("El certificado y la clave privada no coinciden.");
+  }
+
   const ahora = new Date();
   if (ahora < signerCert.validity.notBefore || ahora > signerCert.validity.notAfter) {
     throw new Error("El certificado del Pass Type ID no está dentro de su periodo de validez.");

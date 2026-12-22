@@ -3,7 +3,7 @@ import { unzipSync } from "fflate";
 import forge from "node-forge";
 import { crearPaseAppleFirmado } from "@/lib/apple-pass-signer.server";
 
-function crearIdentidadDePrueba() {
+function crearIdentidadDePrueba(nombre = "Pass Type ID: pass.es.buscylwallet.prueba") {
   const keys = forge.pki.rsa.generateKeyPair(1024);
   const cert = forge.pki.createCertificate();
   cert.publicKey = keys.publicKey;
@@ -11,7 +11,7 @@ function crearIdentidadDePrueba() {
   cert.validity.notBefore = new Date(Date.now() - 60_000);
   cert.validity.notAfter = new Date(Date.now() + 60_000);
   cert.setSubject([
-    { name: "commonName", value: "Pass Type ID: pass.es.buscylwallet.prueba" },
+    { name: "commonName", value: nombre },
     { name: "organizationalUnitName", value: "5W9N4Z6CW8" },
   ]);
   cert.setIssuer(cert.subject.attributes);
@@ -61,5 +61,27 @@ describe("pase propio de Apple Wallet", () => {
     expect(pass.serialNumber).toBe("buscyl-654321");
     expect(pass.barcode.message).toBe("QR-PEM-456");
     expect(archivos["signature"]?.length).toBeGreaterThan(100);
+  });
+  it("rechaza un certificado Apple Distribution", async () => {
+    const { certificatePem, privateKeyPem } = crearIdentidadDePrueba("Apple Distribution: Prueba");
+    await expect(
+      crearPaseAppleFirmado(
+        { numeroTarjeta: "123456" },
+        { certificatePem, privateKeyPem },
+        { icono: new Uint8Array([137, 80, 78, 71]) },
+      ),
+    ).rejects.toThrow("Pass Type ID");
+  });
+
+  it("rechaza una clave privada que no corresponde al certificado", async () => {
+    const { certificatePem } = crearIdentidadDePrueba();
+    const { privateKeyPem } = crearIdentidadDePrueba();
+    await expect(
+      crearPaseAppleFirmado(
+        { numeroTarjeta: "123456" },
+        { certificatePem, privateKeyPem },
+        { icono: new Uint8Array([137, 80, 78, 71]) },
+      ),
+    ).rejects.toThrow("no coinciden");
   });
 });

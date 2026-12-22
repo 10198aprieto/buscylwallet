@@ -63,7 +63,7 @@ async function crearPasePropio(datos: Datos): Promise<string | null> {
   const certificatePem = process.env["APPLE_PASS_CERTIFICATE"]?.replace(/\\n/g, "\n").trim();
   const privateKeyPem = process.env["APPLE_PASS_PRIVATE_KEY"]?.replace(/\\n/g, "\n").trim();
   const hayP12 = Boolean(p12Base64 || password);
-  const hayPem = Boolean(certificatePem || privateKeyPem);
+  const hayPem = Boolean(certificatePem);
   if (!hayP12 && !hayPem) return null;
 
   try {
@@ -159,8 +159,7 @@ export async function upsertApplePass(datos: Datos): Promise<string | null> {
   if (
     process.env["APPLE_PASS_P12_BASE64"] ||
     process.env["APPLE_PASS_P12_PASSWORD"] ||
-    process.env["APPLE_PASS_CERTIFICATE"] ||
-    process.env["APPLE_PASS_PRIVATE_KEY"]
+    process.env["APPLE_PASS_CERTIFICATE"]
   ) {
     return null;
   }
