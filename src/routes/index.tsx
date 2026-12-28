@@ -257,10 +257,10 @@ function Index() {
 
       <main className="mx-auto max-w-3xl px-5 pb-20 pt-10">
         <section
-          aria-label="Agradecimiento por las 500 visitas"
+          aria-label="Agradecimiento por las 600 visitas"
           className="mb-6 rounded-2xl border border-brand/20 bg-brand-soft px-6 py-5 text-center text-brand"
         >
-          <p className="text-xl font-bold sm:text-2xl">¡Gracias por las 500 visitas!</p>
+          <p className="text-xl font-bold sm:text-2xl">¡Gracias por las 600 visitas!</p>
           <p className="mt-2 text-sm leading-relaxed">
             Gracias por visitar y usar BusCyL Wallet. Tu confianza nos ayuda a seguir adelante.
           </p>
