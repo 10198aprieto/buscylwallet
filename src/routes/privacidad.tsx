@@ -46,7 +46,9 @@ function Privacidad() {
       <h3>Responsable del tratamiento</h3>
       <ul>
         <li>Responsable: Mateo Fernández Prieto, NIF 71572693M</li>
-        <li>Dirección: C/ San Quince, nº 7, Chalet, 47195 — Arroyo de la Encomienda (Valladolid)</li>
+        <li>
+          Dirección: C/ San Quince, nº 7, Chalet, 47195 — Arroyo de la Encomienda (Valladolid)
+        </li>
         <li>Teléfono: 644869070</li>
         <li>Email: hola@buscylwallet.es</li>
       </ul>
@@ -105,6 +107,9 @@ function Privacidad() {
       <h3>Destinatarios de los datos personales</h3>
       <ul>
         <li>Google Ireland Limited, Gordon House, Barrow Street, Dublín 4, Irlanda.</li>
+        <li>
+          Apple Distribution International Limited, Hollyhill Industrial Estate, Cork, Irlanda.
+        </li>
         <li>Lovable Labs Incorporated, Estocolmo, Suecia.</li>
         <li>
           Arsys Internet, S.L.U., C/ Madre de Dios, 21, 26004 Logroño (La Rioja), España, CIF
