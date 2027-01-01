@@ -3,14 +3,19 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/auth-context";
-import { loginWithGoogle, logout, reenviarVerificacion, traducirError } from "@/lib/authService";
+import {
+  loginWithApple,
+  loginWithGoogle,
+  logout,
+  reenviarVerificacion,
+  traducirError,
+} from "@/lib/authService";
 
 export function AuthPanel() {
   const { user, cargando, emailVerificado, refrescar } = useAuth();
   const [error, setError] = useState("");
   const [aviso, setAviso] = useState("");
   const [ocupado, setOcupado] = useState(false);
-
 
   async function ejecutar(fn: () => Promise<void>) {
     setError("");
@@ -68,7 +73,11 @@ export function AuthPanel() {
                 variant="brand"
                 size="sm"
                 disabled={ocupado}
-                onClick={() => void ejecutar(async () => { await refrescar(); })}
+                onClick={() =>
+                  void ejecutar(async () => {
+                    await refrescar();
+                  })
+                }
               >
                 Ya lo he verificado
               </Button>
@@ -99,7 +108,8 @@ export function AuthPanel() {
       <div>
         <p className="font-semibold text-foreground">Inicia sesión para continuar</p>
         <p className="mt-1 text-sm text-muted-foreground">
-          Verificamos tu correo de Google para que nadie pueda registrar tu tarjeta en su nombre.
+          Verificamos tu correo con Google o Apple para que nadie pueda registrar tu tarjeta en su
+          nombre.
         </p>
       </div>
 
@@ -117,9 +127,21 @@ export function AuthPanel() {
         Continuar con Google
       </Button>
 
+      <Button
+        className="w-full bg-black text-white hover:bg-black/85 dark:bg-white dark:text-black dark:hover:bg-white/85"
+        disabled={ocupado}
+        onClick={() =>
+          void ejecutar(async () => {
+            await loginWithApple();
+          })
+        }
+      >
+        {ocupado ? <Loader2 className="size-4 animate-spin" /> : null}
+        Continuar con Apple
+      </Button>
+
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       {aviso ? <p className="text-sm text-brand">{aviso}</p> : null}
     </div>
   );
 }
-
