@@ -1,4 +1,8 @@
-import type { Auth, GoogleAuthProvider as GoogleProviderType } from "firebase/auth";
+import type {
+  Auth,
+  GoogleAuthProvider as GoogleProviderType,
+  OAuthProvider as OAuthProviderType,
+} from "firebase/auth";
 
 import { getFirebaseConfig } from "./firebase.functions";
 
@@ -34,5 +38,15 @@ export async function getGoogleProvider(): Promise<GoogleProviderType> {
   const provider = new GoogleAuthProvider();
   provider.addScope("https://www.googleapis.com/auth/userinfo.email");
   provider.setCustomParameters({ prompt: "select_account" });
+  return provider;
+}
+
+/** Proveedor de Apple con email y nombre, en español. */
+export async function getAppleProvider(): Promise<OAuthProviderType> {
+  const { OAuthProvider } = await import("firebase/auth");
+  const provider = new OAuthProvider("apple.com");
+  provider.addScope("email");
+  provider.addScope("name");
+  provider.setCustomParameters({ locale: "es_ES" });
   return provider;
 }
