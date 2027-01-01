@@ -1,4 +1,6 @@
-import { getFirebaseAuth, getGoogleProvider } from "./firebase";
+import type { AuthProvider } from "firebase/auth";
+
+import { getAppleProvider, getFirebaseAuth, getGoogleProvider } from "./firebase";
 
 function mensajeError(code: string): string {
   switch (code) {
@@ -18,9 +20,13 @@ function mensajeError(code: string): string {
       return "Demasiados intentos. Prueba de nuevo en unos minutos.";
     case "auth/popup-closed-by-user":
     case "auth/cancelled-popup-request":
-      return "Has cerrado la ventana de Google antes de terminar.";
+      return "Has cerrado la ventana de inicio de sesión antes de terminar.";
     case "auth/popup-blocked":
-      return "El navegador ha bloqueado la ventana de Google. Permite las ventanas emergentes.";
+      return "El navegador ha bloqueado la ventana de inicio de sesión. Permite las ventanas emergentes.";
+    case "auth/account-exists-with-different-credential":
+      return "Ya tienes una cuenta con ese correo. Entra con el método que usaste la primera vez.";
+    case "auth/operation-not-allowed":
+      return "Este método de acceso no está activado.";
     case "auth/unauthorized-domain":
       return "Este dominio todavía no está autorizado en Firebase.";
     default:
@@ -40,17 +46,16 @@ export function traducirError(error: unknown): string {
   return (error as Error)?.message || "Se ha producido un error inesperado.";
 }
 
-/** Inicio de sesión con Google: ventana emergente y, si se bloquea, redirección. */
-export async function loginWithGoogle() {
+/** Ventana emergente y, si se bloquea, redirección. */
+async function loginConProveedor(provider: AuthProvider) {
   const auth = await getFirebaseAuth();
-  const provider = await getGoogleProvider();
   const { signInWithPopup, signInWithRedirect } = await import("firebase/auth");
   try {
     const result = await signInWithPopup(auth, provider);
     return result.user;
   } catch (e) {
     const code = (e as { code?: string }).code;
-    console.error("Google sign-in error", code, e);
+    console.error(`${provider.providerId} sign-in error`, code, e);
     if (
       code === "auth/popup-blocked" ||
       code === "auth/operation-not-supported-in-this-environment" ||
@@ -61,6 +66,14 @@ export async function loginWithGoogle() {
     }
     throw e;
   }
+}
+
+export async function loginWithGoogle() {
+  return loginConProveedor(await getGoogleProvider());
+}
+
+export async function loginWithApple() {
+  return loginConProveedor(await getAppleProvider());
 }
 
 /** Registro con email + envío del correo de verificación. */
