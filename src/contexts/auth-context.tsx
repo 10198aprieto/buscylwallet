@@ -30,7 +30,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const auth = await getFirebaseAuth();
         const { onAuthStateChanged, getRedirectResult } = await import("firebase/auth");
         if (!activo) return;
-        getRedirectResult(auth).catch((e) => console.error("Google redirect error", e));
+        getRedirectResult(auth).catch((e) => console.error("Auth redirect error", e));
         cancelar = onAuthStateChanged(auth, (u) => {
           setUser(u);
           setCargando(false);
